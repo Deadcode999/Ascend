@@ -2,7 +2,11 @@ import mongoose from "mongoose";
 
 const missionSchema = mongoose.Schema(
     {
-        Title: {
+        user: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "users"
+        },
+        title: {
             type: String,
             required: true
         },
@@ -10,19 +14,37 @@ const missionSchema = mongoose.Schema(
             type: String,
             required: true
         },
-        Categeory: {
+        categeory: {
             type: String,
+            enum: ["Workout", "Learning", "Personal"],
             required: true
         },
-        Repetition: {
+        repetition: {
             type: String,
+            enum: ["Once", "daily"],
             required: true
         },
-        xp : {
-            type : Number,
+        xpReward: {
+            type: Number,
             default: 25
         },
-
+        skillType: {
+            type: String,
+            enum: ["Discipline", "Knowledge", "Strength", "Focus"],
+            default: "Discipline"
+        },
+        status: {
+            type: String,
+            enum: ["Pending", "Complete"],
+            default: "Pending"
+        },
+        dueDate: {
+            type: Date,
+            default: Date.now
+        },
+        completedAt: {
+            type: Date
+        }
     },
     { timestamps: true })
 

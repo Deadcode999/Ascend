@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcrypt"
 
 const userSchema = mongoose.Schema(
     {
@@ -21,6 +22,36 @@ const userSchema = mongoose.Schema(
         avatar: {
             type: String,
         },
+        guildTitle: {
+            type: String,
+            default: Null
+        },
+        level: {
+            type: Number,
+            default: 0
+        },
+        totalXP: {
+            type: Number,
+            default: 0
+        },
+        streak: {
+            type: Number,
+            default: 0
+        },
+        lastCompleteDate: {
+            type: date,
+            default: Null
+        },
+        totalFocusMinutes: {
+            type: Number,
+            default: 0
+        },
+        skills: {
+            knowledge: { type: Number, default: 0 },
+            discipline: { type: Number, default: 0 },
+            strength: { type: Number, default: 0 },
+            focus: { type: Number, default: 0 }
+        },
         refreshToken: {
             type: String
         }
@@ -28,5 +59,16 @@ const userSchema = mongoose.Schema(
     },
     { timestamps: true })
 
+userSchema.pre("save", async (next) => {
+    if (!this.isModified("password")) {
+        return next()
+    }
 
-export const User = mongoose.model("User", userSchema)
+    this.password = await bcrypt.hash(this.password, 10)
+})
+
+userSchema.methods.isPasswordCorrect = async (password) => {
+    return await bcrypt.compare(password, this.password)
+}
+
+export const User = mongoose.model("User", userSchema)           
