@@ -1,0 +1,130 @@
+import { User } from "../models/user.model.js"
+import { uploadOnCloudinary } from "../utils/cloudinary.js"
+import { apiResponse } from "../utils/ApiResponse.js"
+
+const generateTokens = async (userID) => {
+    try {
+        const user = await User.findById(userID)
+        const accessToken = await user.generateRefreshToken()
+        const refreshToken = await user.generateAccessToken()
+
+        user.refreshToken = refreshToken
+        user.save({ validateBeforeSave: false })
+
+        return accessToken, refreshToken
+
+    } catch (error) {
+        console.log(`Error While Generating Access and Refresh Token! ${error}`)
+    }
+}
+
+const registerUser = async (req, res) => {
+    const { name, username, email, password } = req.body
+
+    if ([name, username, email, password].some(field => !field || !field.trim)) {
+        return res.status(400).json({ message: "All feild are required and not be empty." })
+    }
+
+    const isUserExist = await User.findOne({ username })
+
+    if (isUserExist) {
+        return res.status(409).json({
+            message: "User with this username already exists."
+        })
+    }
+
+    const { avatarPath } = req.file?.path
+
+    if (!avatarPath) {
+        return res.status(400).json({ message: "Profile image is required." })
+    }
+
+    const avatar = await uploadOnCloudinary(avatarPath)
+
+    if (!avatar) {
+        return res.status(400).json({ message: "file is required." })
+    }
+
+    const user = await User.create({
+        name: name,
+        username: username.toLowercase(),
+        email: email,
+        password: password,
+        avatar: avatar
+    })
+
+    const createdUser = await User.findById(user._id).select(
+        "-password -refreshToken"
+    )
+
+    if (!createdUser) {
+        return res.status(500).json({ message: "Something went wrong while registring user." })
+    }
+
+    res.status(200).json(
+        new apiResponse(200, createdUser, "User registered successfully.")
+    )
+}
+
+const loginUser = async (req, res) => {
+    const { username, password } = req.body
+
+    if (!username || !password) {
+        return res.status(400).json({ message: "All feild are required and not be empty." })
+    }
+
+    const user = await User.findOne({ username })
+
+    if (!user) {
+        return res.status(401).json({ message: "Invalid username or password." })
+    }
+
+    const isPasswordCorrect = await user.isPasswordCorrect(password)
+
+    if (!isPasswordCorrect) {
+        return res.status(401).json({ message: "Invalid username or password." })
+    }
+
+    const { accessToken, refreshToken } = generateTokens(user._id)
+
+    const loggedInUser = await User.findById(user._id).select(
+        "-password -refreshToken"
+    )
+
+    const options = {
+        httpOnly: true,
+        secure: true
+    }
+
+    res.status(200)
+        .cookie("accessToken", accessToken, cookiesOption)
+        .cookie("refreshToken", refreshToken, cookiesToken)
+        .json(
+            new apiResponse(200, loggedInUser, "User login successfully.")
+        )
+
+}
+
+const logoutUser = async (req, res) => {
+    const user = req.user
+
+    await findByIdAndUpdate(
+        user._id,
+        { $unset: { refreshToken: 1 } },
+        { new: true }
+    )
+
+    const options = {
+        httpOnly: true,
+        secure: true
+    }
+
+    res.status(200)
+        .clearCookies("accessToken", options)
+        .clearCookies("refreshToken", options)
+        .json({ message: "User logout successfully" })
+
+}
+
+
+export { registerUser, loginUser, logoutUser }

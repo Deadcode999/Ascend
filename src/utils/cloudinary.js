@@ -18,6 +18,7 @@ const uploadOnCloudinary = async (localFilePath) => {
 
     } catch (error) {
         console.log(`Failed to upload image! ${error}`)
+        fs.unlink(localFilePath)
     }
 }
 
