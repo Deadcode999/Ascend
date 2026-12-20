@@ -21,7 +21,7 @@ const generateTokens = async (userID) => {
 const registerUser = async (req, res) => {
     const { name, username, email, password } = req.body
 
-    if ([name, username, email, password].some(field => !field || !field.trim)) {
+    if ([name, username, email, password].some(field => !field || !field.trim())) {
         return res.status(400).json({ message: "All feild are required and not be empty." })
     }
 
