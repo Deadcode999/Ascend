@@ -26,11 +26,15 @@ const userSchema = mongoose.Schema(
         },
         guildTitle: {
             type: String,
-            default: Null
+            default: null
         },
         level: {
             type: Number,
             default: 0
+        },
+        xpForLevelUp : {
+            type: Number,
+            default: 100
         },
         totalXP: {
             type: Number,
@@ -41,8 +45,8 @@ const userSchema = mongoose.Schema(
             default: 0
         },
         lastCompleteDate: {
-            type: date,
-            default: Null
+            type: Date,
+            default: null
         },
         totalFocusMinutes: {
             type: Number,

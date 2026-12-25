@@ -30,8 +30,8 @@ const missionSchema = mongoose.Schema(
         },
         skillType: {
             type: String,
-            enum: ["Discipline", "Knowledge", "Strength", "Focus"],
-            default: "Discipline"
+            enum: ["discipline", "knowledge", "strength", "focus"],
+            default: "discipline"
         },
         status: {
             type: String,

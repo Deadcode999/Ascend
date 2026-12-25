@@ -5,13 +5,13 @@ import { apiResponse } from "../utils/ApiResponse.js"
 const generateTokens = async (userID) => {
     try {
         const user = await User.findById(userID)
-        const accessToken = await user.generateRefreshToken()
-        const refreshToken = await user.generateAccessToken()
+        const accessToken = await user.generateAccessToken()
+        const refreshToken = await user.generateRefreshToken()
 
         user.refreshToken = refreshToken
-        user.save({ validateBeforeSave: false })
+        await user.save({ validateBeforeSave: false })
 
-        return accessToken, refreshToken
+        return {accessToken, refreshToken}
 
     } catch (error) {
         console.log(`Error While Generating Access and Refresh Token! ${error}`)
@@ -33,7 +33,7 @@ const registerUser = async (req, res) => {
         })
     }
 
-    const { avatarPath } = req.file?.path
+    const avatarPath  = req.file?.path
 
     if (!avatarPath) {
         return res.status(400).json({ message: "Profile image is required." })
@@ -47,7 +47,7 @@ const registerUser = async (req, res) => {
 
     const user = await User.create({
         name: name,
-        username: username.toLowercase(),
+        username: username.toLowerCase(),
         email: email,
         password: password,
         avatar: avatar
@@ -73,7 +73,7 @@ const loginUser = async (req, res) => {
         return res.status(400).json({ message: "All feild are required and not be empty." })
     }
 
-    const user = await User.findOne({ username })
+    const user = await User.findOne({ username : username.toLowerCase() })
 
     if (!user) {
         return res.status(401).json({ message: "Invalid username or password." })
@@ -85,7 +85,7 @@ const loginUser = async (req, res) => {
         return res.status(401).json({ message: "Invalid username or password." })
     }
 
-    const { accessToken, refreshToken } = generateTokens(user._id)
+    const { accessToken, refreshToken } = await generateTokens(user._id)
 
     const loggedInUser = await User.findById(user._id).select(
         "-password -refreshToken"
@@ -97,8 +97,8 @@ const loginUser = async (req, res) => {
     }
 
     res.status(200)
-        .cookie("accessToken", accessToken, cookiesOption)
-        .cookie("refreshToken", refreshToken, cookiesToken)
+        .cookie("accessToken", accessToken, options)
+        .cookie("refreshToken", refreshToken, options)
         .json(
             new apiResponse(200, loggedInUser, "User login successfully.")
         )
@@ -108,7 +108,7 @@ const loginUser = async (req, res) => {
 const logoutUser = async (req, res) => {
     const user = req.user
 
-    await findByIdAndUpdate(
+    await user.findByIdAndUpdate(
         user._id,
         { $unset: { refreshToken: 1 } },
         { new: true }
@@ -120,8 +120,8 @@ const logoutUser = async (req, res) => {
     }
 
     res.status(200)
-        .clearCookies("accessToken", options)
-        .clearCookies("refreshToken", options)
+        .clearCookie("accessToken", options)
+        .clearCookie("refreshToken", options)
         .json({ message: "User logout successfully" })
 
 }
