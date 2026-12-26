@@ -1,13 +1,12 @@
-import { use } from "bcrypt/promises.js";
 import { Mission } from "../models/mission.model.js";
 import { User } from "../models/user.model.js";
 import { apiResponse } from "../utils/ApiResponse.js";
 import mongoose from "mongoose";
 
 const addMission = async (req, res) => {
-    const { title, content, categeory, repetition, skillType } = req.body
+    const { title, content, category, repetition, skillType } = req.body
 
-    if ([title, content, categeory, repetition, skillType].some(feild => !feild || !feild.trim())) {
+    if ([title, content, category, repetition, skillType].some(feild => !feild || !feild.trim())) {
         return res.status(400).json({ message: "All feild are required and not be empty." })
     }
 
@@ -15,7 +14,7 @@ const addMission = async (req, res) => {
         user: req.user?._id,
         title,
         content,
-        categeory,
+        category,
         repetition,
         skillType
     })
@@ -37,7 +36,102 @@ const getAllMission = async (req, res) => {
     )
 }
 
-const getMission = async () => {
+const getMission = async (req, res) => {
+
+    const user = await User.findById(req.user?._id)
+
+    if (!user) {
+        return res.status(404).json({ message: "User not found." });
+    }
+
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+
+    const dailyMissions = await Mission.find(
+        {
+            user: user._id,
+            repetition: "daily",
+            updatedAt: { $lt: todayStart }
+        }
+    )
+
+    if (dailyMissions.length > 0) {
+
+        let skipDailyMission = 0
+
+        dailyMissions.forEach((mission) => {
+            if (mission.status === "Pending") {
+                skipDailyMission += 1
+            }
+        })
+
+        if (skipDailyMission > 0) {
+            user.skippedMission += skipDailyMission
+        }
+
+        await Mission.updateMany(
+            {
+                user: user._id,
+                repetition: "daily",
+                updatedAt: { $lt: todayStart }
+            },
+            {
+                $set: { status: "Pending" }
+            }
+        )
+    }
+
+    const overDueOnceMission = await Mission.find(
+        {
+            user: user._id,
+            repetition: "once",
+            status: "Pending",
+            dueDate: { $lt: todayStart }
+        }
+    )
+
+    if (overDueOnceMission.length > 0) {
+        user.skippedMission += overDueOnceMission.length
+
+        await Mission.updateMany(
+            {
+                user: user._id,
+                repetition: "once",
+                status: "Pending",
+                dueDate: { $lt: todayStart }
+            },
+            {
+                $set: { status: "Skip" }
+            }
+        )
+    }
+
+
+    if (user.isModified("skippedMission")) {
+        await user.save()
+    }
+
+    const activeMissions = await Mission.find(
+        {
+            user: user._id,
+            $or: [
+                { repetition: "daily" },
+                { repetition: "once", status: { $in: ["Pending", "Complete"] } }
+            ]
+
+        }
+    )
+
+    return res.status(200).json(
+        new apiResponse(
+            200,
+            {
+                missions: activeMissions,
+                skippedMission: user.skippedMission
+            },
+            "Today's missions fetched successfully."
+        )
+    );
 
 }
 

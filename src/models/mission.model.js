@@ -4,7 +4,7 @@ const missionSchema = mongoose.Schema(
     {
         user: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "users"
+            ref: "User"
         },
         title: {
             type: String,
@@ -14,14 +14,14 @@ const missionSchema = mongoose.Schema(
             type: String,
             required: true
         },
-        categeory: {
+        category: {
             type: String,
             enum: ["Workout", "Learning", "Personal"],
             required: true
         },
         repetition: {
             type: String,
-            enum: ["Once", "daily"],
+            enum: ["once", "daily"],
             required: true
         },
         xpReward: {
@@ -35,7 +35,7 @@ const missionSchema = mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ["Pending", "Complete"],
+            enum: ["Pending", "Complete","Skip"],
             default: "Pending"
         },
         dueDate: {

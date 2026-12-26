@@ -32,7 +32,7 @@ const userSchema = mongoose.Schema(
             type: Number,
             default: 0
         },
-        xpForLevelUp : {
+        xpForLevelUp: {
             type: Number,
             default: 100
         },
@@ -43,6 +43,10 @@ const userSchema = mongoose.Schema(
         streak: {
             type: Number,
             default: 0
+        },
+        skippedMission: {
+            type :Number,
+            default : 0
         },
         lastCompleteDate: {
             type: Date,
