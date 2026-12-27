@@ -2,12 +2,13 @@ import { Mission } from "../models/mission.model.js";
 import { User } from "../models/user.model.js";
 import { apiResponse } from "../utils/ApiResponse.js";
 import mongoose from "mongoose";
+import { asyncHandler } from "../utils/asyncHandler.js";
 
-const addMission = async (req, res) => {
+const addMission = asyncHandler(async (req, res) => {
     const { title, content, category, repetition, skillType } = req.body
 
     if ([title, content, category, repetition, skillType].some(feild => !feild || !feild.trim())) {
-        return res.status(400).json({ message: "All feild are required and not be empty." })
+        return res.status(400).json({ message: "All feilds are required and not be empty." })
     }
 
     const mission = await Mission.create({
@@ -19,12 +20,12 @@ const addMission = async (req, res) => {
         skillType
     })
 
-    res.status(200).json(
-        new apiResponse(200, mission, "Mission added successfully.")
+    res.status(201).json(
+        new apiResponse(201, mission, "Mission added successfully.")
     )
-}
+})
 
-const getAllMission = async (req, res) => {
+const getAllMission = asyncHandler(async (req, res) => {
     const missions = await Mission.find({ user: req.user?._id })
 
     if (!missions.length) {
@@ -34,9 +35,9 @@ const getAllMission = async (req, res) => {
     res.status(200).json(
         new apiResponse(200, missions, "Mission fetched successfully.")
     )
-}
+})
 
-const getMission = async (req, res) => {
+const getMission = asyncHandler(async (req, res) => {
 
     const user = await User.findById(req.user?._id)
 
@@ -51,7 +52,7 @@ const getMission = async (req, res) => {
         {
             user: user._id,
             repetition: "daily",
-            updatedAt: { $lt: todayStart }
+            lastResetDate: { $lt: todayStart }
         }
     )
 
@@ -60,8 +61,16 @@ const getMission = async (req, res) => {
         let skipDailyMission = 0
 
         dailyMissions.forEach((mission) => {
+
+            const lastActiveDay = mission.lastResetDate
+            lastActiveDay.setHours(0, 0, 0, 0)
+
+            const dayPassed = Math.round((todayStart - lastActiveDay) / (1000 * 60 * 60 * 24))
+
             if (mission.status === "Pending") {
-                skipDailyMission += 1
+                skipDailyMission += dayPassed
+            } else if (mission.status === "Complete") {
+                skipDailyMission += (dayPassed - 1)
             }
         })
 
@@ -73,10 +82,13 @@ const getMission = async (req, res) => {
             {
                 user: user._id,
                 repetition: "daily",
-                updatedAt: { $lt: todayStart }
+                lastResetDate: { $lt: todayStart }
             },
             {
-                $set: { status: "Pending" }
+                $set: {
+                    status: "Pending",
+                    lastResetDate: new Date()
+                }
             }
         )
     }
@@ -106,8 +118,18 @@ const getMission = async (req, res) => {
         )
     }
 
+    if (user.lastCompleteDate) {
+        const last = new Date(user.lastCompleteDate)
+        last.setHours(0, 0, 0, 0)
 
-    if (user.isModified("skippedMission")) {
+        const diffInDays = Math.round((todayStart - last) / (1000 * 60 * 60 * 24))
+
+        if (diffInDays > 1) {
+            user.streak = 0
+        }
+    }
+
+    if (user.isModified("skippedMission") || user.isModified("streak")) {
         await user.save()
     }
 
@@ -116,9 +138,8 @@ const getMission = async (req, res) => {
             user: user._id,
             $or: [
                 { repetition: "daily" },
-                { repetition: "once", status: { $in: ["Pending", "Complete"] } }
-            ]
-
+                { repetition: "once", status: "Pending", dueDate: { $gte: todayStart } },
+                { repetition: "once", status: "Complete", completedAt: { $gte: todayStart } }]
         }
     )
 
@@ -132,20 +153,19 @@ const getMission = async (req, res) => {
             "Today's missions fetched successfully."
         )
     );
+})
 
-}
-
-const updateMission = async (req, res) => {
+const updateMission = asyncHandler(async (req, res) => {
     const { missionId } = req.params
 
     const { title, content, category, repetition, skillType } = req.body
 
     if ([title, content, category, repetition, skillType].some(feild => !feild || !feild.trim())) {
-        return res.status(400).json({ message: "All feild are required and not be empty." })
+        return res.status(400).json({ message: "All feilds are required and not be empty." })
     }
 
     if (!mongoose.isValidObjectId(missionId)) {
-        return res.status(400).json({ message: "Invaild id." })
+        return res.status(400).json({ message: "Invaild ID." })
     }
 
     const editedMission = await Mission.findOneAndUpdate(
@@ -172,9 +192,9 @@ const updateMission = async (req, res) => {
     res.status(200)
         .json(new apiResponse(200, editedMission, "Mission updated successfully."))
 
-}
+})
 
-const completeMission = async (req, res) => {
+const completeMission = asyncHandler(async (req, res) => {
     const { missionId } = req.params
 
     if (!mongoose.isValidObjectId(missionId)) {
@@ -191,7 +211,7 @@ const completeMission = async (req, res) => {
     }
 
     if (!(mission.status === "Pending")) {
-        return res.status(400).json({ message: "Mission already completed." })
+        return res.status(400).json({ message: `Cannot complete mission because it is already marked as ${mission.status}.` })
     }
 
     mission.status = "Complete"
@@ -242,9 +262,30 @@ const completeMission = async (req, res) => {
         }
     }, "Mission completed successfully!"))
 
-}
+})
 
-export { addMission, getAllMission, getMission, updateMission, completeMission }
+const deleteMission = asyncHandler(async (req, res) => {
+    const { missionId } = req.params
+
+    if (!mongoose.isValidObjectId(missionId)) {
+        return res.status(400).json({ message: "Invaild ID." })
+    }
+
+    const deleted = await Mission.findOneAndDelete({
+        _id: missionId,
+        user: req.user?._id
+    })
+
+    if (!deleted) {
+        return res.status(404).json({ message: "Mission not found or unauthorized." });
+    }
+
+    return res.status(200).json(new apiResponse(200, {}, "Mission deleted successfully."));
+
+})
+
+
+export { addMission, getAllMission, getMission, updateMission, completeMission, deleteMission }
 
 
 

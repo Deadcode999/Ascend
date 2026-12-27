@@ -35,7 +35,7 @@ const missionSchema = mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ["Pending", "Complete","Skip"],
+            enum: ["Pending", "Complete", "Skip"],
             default: "Pending"
         },
         dueDate: {
@@ -44,6 +44,10 @@ const missionSchema = mongoose.Schema(
         },
         completedAt: {
             type: Date
+        },
+        lastResetDate: {
+            type: Date,
+            default: Date.now
         }
     },
     { timestamps: true })

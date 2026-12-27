@@ -1,6 +1,7 @@
 import { User } from "../models/user.model.js"
 import { uploadOnCloudinary } from "../utils/cloudinary.js"
 import { apiResponse } from "../utils/ApiResponse.js"
+import asyncHandler from "../utils/asyncHandler.js"
 
 const generateTokens = async (userID) => {
     try {
@@ -11,21 +12,22 @@ const generateTokens = async (userID) => {
         user.refreshToken = refreshToken
         await user.save({ validateBeforeSave: false })
 
-        return {accessToken, refreshToken}
+        return { accessToken, refreshToken }
 
     } catch (error) {
         console.log(`Error While Generating Access and Refresh Token! ${error}`)
+        throw error
     }
 }
 
-const registerUser = async (req, res) => {
+const registerUser = asyncHandler(async (req, res) => {
     const { name, username, email, password } = req.body
 
     if ([name, username, email, password].some(field => !field || !field.trim())) {
         return res.status(400).json({ message: "All feild are required and not be empty." })
     }
 
-    const isUserExist = await User.findOne({ username })
+    const isUserExist = await User.findOne({ username: username.toLowerCase() })
 
     if (isUserExist) {
         return res.status(409).json({
@@ -33,7 +35,7 @@ const registerUser = async (req, res) => {
         })
     }
 
-    const avatarPath  = req.file?.path
+    const avatarPath = req.file?.path
 
     if (!avatarPath) {
         return res.status(400).json({ message: "Profile image is required." })
@@ -64,16 +66,16 @@ const registerUser = async (req, res) => {
     res.status(200).json(
         new apiResponse(200, createdUser, "User registered successfully.")
     )
-}
+})
 
-const loginUser = async (req, res) => {
+const loginUser = asyncHandler(async (req, res) => {
     const { username, password } = req.body
 
     if (!username || !password) {
         return res.status(400).json({ message: "All feild are required and not be empty." })
     }
 
-    const user = await User.findOne({ username : username.toLowerCase() })
+    const user = await User.findOne({ username: username.toLowerCase() })
 
     if (!user) {
         return res.status(401).json({ message: "Invalid username or password." })
@@ -103,13 +105,13 @@ const loginUser = async (req, res) => {
             new apiResponse(200, loggedInUser, "User login successfully.")
         )
 
-}
+})
 
-const logoutUser = async (req, res) => {
+const logoutUser = asyncHandler(async (req, res) => {
     const user = req.user
 
-    await user.findByIdAndUpdate(
-        user._id,
+    await User.findByIdAndUpdate(
+        user?._id,
         { $unset: { refreshToken: 1 } },
         { new: true }
     )
@@ -125,6 +127,6 @@ const logoutUser = async (req, res) => {
         .json({ message: "User logout successfully" })
 
 }
-
+)
 
 export { registerUser, loginUser, logoutUser }
