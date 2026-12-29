@@ -2,6 +2,7 @@ import { Router } from "express";
 import { upload } from "../middleware/multer.middleware.js";
 import { verifyJwt } from "../middleware/auth.middleware.js";
 import {
+    getCurrentUser,
     loginUser,
     logoutUser,
     registerUser
@@ -10,8 +11,10 @@ import {
 const router = Router()
 
 router.route('/register').post(upload.single('avatar'), registerUser)
-router.route('/login').post(verifyJwt, loginUser)
+router.route('/login').post(loginUser)
 router.route('/logout').post(verifyJwt, logoutUser)
+router.route('/current-user').get(verifyJwt, getCurrentUser)
 
 
-export { router }
+
+export default router

@@ -1,7 +1,7 @@
 import { User } from "../models/user.model.js"
 import { uploadOnCloudinary } from "../utils/cloudinary.js"
 import { apiResponse } from "../utils/ApiResponse.js"
-import asyncHandler from "../utils/asyncHandler.js"
+import { asyncHandler } from "../utils/asyncHandler.js"
 
 const generateTokens = async (userID) => {
     try {
@@ -24,7 +24,7 @@ const registerUser = asyncHandler(async (req, res) => {
     const { name, username, email, password } = req.body
 
     if ([name, username, email, password].some(field => !field || !field.trim())) {
-        return res.status(400).json({ message: "All feild are required and not be empty." })
+        return res.status(400).json({ message: "All feilds are required and not be empty." })
     }
 
     const isUserExist = await User.findOne({ username: username.toLowerCase() })
@@ -63,8 +63,8 @@ const registerUser = asyncHandler(async (req, res) => {
         return res.status(500).json({ message: "Something went wrong while registring user." })
     }
 
-    res.status(200).json(
-        new apiResponse(200, createdUser, "User registered successfully.")
+    res.status(201).json(
+        new apiResponse(201, createdUser, "User registered successfully.")
     )
 })
 
@@ -129,4 +129,45 @@ const logoutUser = asyncHandler(async (req, res) => {
 }
 )
 
-export { registerUser, loginUser, logoutUser }
+const getCurrentUser = asyncHandler(async (req, res) => {
+
+    const user = await User.findById(req.user?._id).select(
+        "-password -refreshToken"
+    )
+
+    if (!user) {
+        return res.status(404).json({ message: "User not found." });
+    }
+
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+
+    if (!user.lastCompleteDate) {
+        user.streak = 0
+        user.todayXP = 0
+    } else {
+        const last = new Date(user.lastCompleteDate)
+        last.setHours(0, 0, 0, 0)
+
+        const diffInDays = Math.round((todayStart - last) / (1000 * 60 * 60 * 24))
+
+        if (diffInDays > 1) {
+            user.streak = 0
+            user.todayXP = 0
+        } else if (diffInDays === 1) {
+            user.todayXP = 0
+        }
+    }
+
+
+    if (user.isModified("streak") || user.isModified("todayXP")) {
+        await user.save({ validateBeforeSave: false });
+    }
+
+    return res.status(200).json(new apiResponse(200, user, "User fetched successfully."))
+
+}
+)
+
+
+export { registerUser, loginUser, logoutUser, getCurrentUser }

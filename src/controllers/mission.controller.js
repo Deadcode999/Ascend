@@ -62,7 +62,7 @@ const getMission = asyncHandler(async (req, res) => {
 
         dailyMissions.forEach((mission) => {
 
-            const lastActiveDay = mission.lastResetDate
+            const lastActiveDay = new Date(mission.lastResetDate)
             lastActiveDay.setHours(0, 0, 0, 0)
 
             const dayPassed = Math.round((todayStart - lastActiveDay) / (1000 * 60 * 60 * 24))
@@ -118,19 +118,8 @@ const getMission = asyncHandler(async (req, res) => {
         )
     }
 
-    if (user.lastCompleteDate) {
-        const last = new Date(user.lastCompleteDate)
-        last.setHours(0, 0, 0, 0)
-
-        const diffInDays = Math.round((todayStart - last) / (1000 * 60 * 60 * 24))
-
-        if (diffInDays > 1) {
-            user.streak = 0
-        }
-    }
-
-    if (user.isModified("skippedMission") || user.isModified("streak")) {
-        await user.save()
+    if (user.isModified("skippedMission")) {
+        await user.save({ validateBeforeSave: false })
     }
 
     const activeMissions = await Mission.find(
@@ -217,13 +206,13 @@ const completeMission = asyncHandler(async (req, res) => {
     mission.status = "Complete"
     mission.completedAt = new Date()
 
-    await mission.save()
+    await mission.save({ validateBeforeSave: false })
 
     const user = await User.findById(req.user?._id)
 
     user.totalXP += mission.xpReward
+    user.totalMission += 1
     user.skills[mission.skillType] += mission.xpReward
-
 
     while (user.totalXP >= user.xpForLevelUp) {
         user.level += 1
@@ -233,8 +222,10 @@ const completeMission = asyncHandler(async (req, res) => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
+
     if (!user.lastCompleteDate) {
         user.streak = 1
+        user.todayXP = mission.xpReward
     } else {
         const last = new Date(user.lastCompleteDate)
         last.setHours(0, 0, 0, 0)
@@ -243,25 +234,30 @@ const completeMission = asyncHandler(async (req, res) => {
 
         if (diffInDays === 1) {
             user.streak += 1
+            user.todayXP = mission.xpReward
         } else if (diffInDays > 1) {
             user.streak = 1
+            user.todayXP = mission.xpReward
+        } else if (diffInDays === 0) {
+            user.todayXP += mission.xpReward
         }
     }
 
     user.lastCompleteDate = new Date()
-    await user.save()
 
+    await user.save({ validateBeforeSave: false })
 
     return res.status(200).json(new apiResponse(200, {
         mission, user: {
             level: user.level,
             totalXP: user.totalXP,
+            todayXP: user.todayXP,
             xpForLevelUp: user.xpForLevelUp,
             streak: user.streak,
-            skills: user.skills
+            skills: user.skills,
+            totalMission: user.totalMission
         }
     }, "Mission completed successfully!"))
-
 })
 
 const deleteMission = asyncHandler(async (req, res) => {
