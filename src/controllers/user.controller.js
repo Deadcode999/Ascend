@@ -2,6 +2,7 @@ import { User } from "../models/user.model.js"
 import { uploadOnCloudinary } from "../utils/cloudinary.js"
 import { apiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
+import { getISTStartOfDay } from "../utils/dateHelper.js"
 
 const generateTokens = async (userID) => {
     try {
@@ -27,11 +28,13 @@ const registerUser = asyncHandler(async (req, res) => {
         return res.status(400).json({ message: "All feilds are required and not be empty." })
     }
 
-    const isUserExist = await User.findOne({ username: username.toLowerCase() })
+    const isUserExist = await User.findOne({
+        $or: [{ username: username.toLowerCase() }, { email: email.toLowerCase() }]
+    })
 
     if (isUserExist) {
         return res.status(409).json({
-            message: "User with this username already exists."
+            message: "User with this username or email already exists."
         })
     }
 
@@ -66,7 +69,8 @@ const registerUser = asyncHandler(async (req, res) => {
     res.status(201).json(
         new apiResponse(201, createdUser, "User registered successfully.")
     )
-})
+}
+)
 
 const loginUser = asyncHandler(async (req, res) => {
     const { username, password } = req.body
@@ -95,7 +99,8 @@ const loginUser = asyncHandler(async (req, res) => {
 
     const options = {
         httpOnly: true,
-        secure: true
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
     }
 
     res.status(200)
@@ -105,7 +110,8 @@ const loginUser = asyncHandler(async (req, res) => {
             new apiResponse(200, loggedInUser, "User login successfully.")
         )
 
-})
+}
+)
 
 const logoutUser = asyncHandler(async (req, res) => {
     const user = req.user
@@ -118,7 +124,8 @@ const logoutUser = asyncHandler(async (req, res) => {
 
     const options = {
         httpOnly: true,
-        secure: true
+        secure: process.env.NODE_ENV === "production",
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
     }
 
     res.status(200)
@@ -139,15 +146,14 @@ const getCurrentUser = asyncHandler(async (req, res) => {
         return res.status(404).json({ message: "User not found." });
     }
 
-    const todayStart = new Date()
-    todayStart.setHours(0, 0, 0, 0)
+    const todayStart = getISTStartOfDay()
+
 
     if (!user.lastCompleteDate) {
         user.streak = 0
         user.todayXP = 0
     } else {
-        const last = new Date(user.lastCompleteDate)
-        last.setHours(0, 0, 0, 0)
+        const last = getISTStartOfDay(new Date(user.lastCompleteDate))
 
         const diffInDays = Math.round((todayStart - last) / (1000 * 60 * 60 * 24))
 
@@ -164,7 +170,8 @@ const getCurrentUser = asyncHandler(async (req, res) => {
         await user.save({ validateBeforeSave: false });
     }
 
-    return res.status(200).json(new apiResponse(200, user, "User fetched successfully."))
+    return res.status(200).
+        json(new apiResponse(200, user, "User fetched successfully."))
 
 }
 )

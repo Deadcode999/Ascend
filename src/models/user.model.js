@@ -60,16 +60,16 @@ const userSchema = mongoose.Schema(
             type: Date,
             default: null
         },
-        totalFocusMinutes: {
-            type: Number,
-            default: 0
-        },
         skills: {
             knowledge: { type: Number, default: 0 },
             discipline: { type: Number, default: 0 },
             strength: { type: Number, default: 0 },
             focus: { type: Number, default: 0 }
         },
+        workoutMission: {
+            type: Number,
+            default: 0
+        },        
         refreshToken: {
             type: String
         }

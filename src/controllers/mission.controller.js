@@ -3,6 +3,7 @@ import { User } from "../models/user.model.js";
 import { apiResponse } from "../utils/ApiResponse.js";
 import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { getISTStartOfDay } from "../utils/dateHelper.js";
 
 const addMission = asyncHandler(async (req, res) => {
     const { title, content, category, repetition, skillType } = req.body
@@ -23,7 +24,8 @@ const addMission = asyncHandler(async (req, res) => {
     res.status(201).json(
         new apiResponse(201, mission, "Mission added successfully.")
     )
-})
+}
+)
 
 const getAllMission = asyncHandler(async (req, res) => {
     const missions = await Mission.find({ user: req.user?._id })
@@ -35,7 +37,8 @@ const getAllMission = asyncHandler(async (req, res) => {
     res.status(200).json(
         new apiResponse(200, missions, "Mission fetched successfully.")
     )
-})
+}
+)
 
 const getMission = asyncHandler(async (req, res) => {
 
@@ -45,8 +48,7 @@ const getMission = asyncHandler(async (req, res) => {
         return res.status(404).json({ message: "User not found." });
     }
 
-    const todayStart = new Date()
-    todayStart.setHours(0, 0, 0, 0)
+    const todayStart = getISTStartOfDay()
 
     const dailyMissions = await Mission.find(
         {
@@ -62,8 +64,7 @@ const getMission = asyncHandler(async (req, res) => {
 
         dailyMissions.forEach((mission) => {
 
-            const lastActiveDay = new Date(mission.lastResetDate)
-            lastActiveDay.setHours(0, 0, 0, 0)
+            const lastActiveDay = getISTStartOfDay(new Date(mission.lastResetDate))
 
             const dayPassed = Math.round((todayStart - lastActiveDay) / (1000 * 60 * 60 * 24))
 
@@ -142,7 +143,8 @@ const getMission = asyncHandler(async (req, res) => {
             "Today's missions fetched successfully."
         )
     );
-})
+}
+)
 
 const updateMission = asyncHandler(async (req, res) => {
     const { missionId } = req.params
@@ -181,7 +183,8 @@ const updateMission = asyncHandler(async (req, res) => {
     res.status(200)
         .json(new apiResponse(200, editedMission, "Mission updated successfully."))
 
-})
+}
+)
 
 const completeMission = asyncHandler(async (req, res) => {
     const { missionId } = req.params
@@ -214,23 +217,24 @@ const completeMission = asyncHandler(async (req, res) => {
     user.totalMission += 1
     user.skills[mission.skillType] += mission.xpReward
 
+    if (mission.category === "Workout") {
+        user.workoutMission += 1
+    }
+
     while (user.totalXP >= user.xpForLevelUp) {
         user.level += 1
         user.xpForLevelUp += Math.round(user.xpForLevelUp * (25 / 100))
     }
 
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
+    const todayStart = getISTStartOfDay()
 
     if (!user.lastCompleteDate) {
         user.streak = 1
         user.todayXP = mission.xpReward
     } else {
-        const last = new Date(user.lastCompleteDate)
-        last.setHours(0, 0, 0, 0)
+        const last = getISTStartOfDay(new Date(user.lastCompleteDate))
 
-        const diffInDays = Math.round((today - last) / (1000 * 60 * 60 * 24))
+        const diffInDays = Math.round((todayStart - last) / (1000 * 60 * 60 * 24))
 
         if (diffInDays === 1) {
             user.streak += 1
@@ -255,10 +259,12 @@ const completeMission = asyncHandler(async (req, res) => {
             xpForLevelUp: user.xpForLevelUp,
             streak: user.streak,
             skills: user.skills,
-            totalMission: user.totalMission
+            totalMission: user.totalMission,
+            workoutMission: user.workoutMission
         }
     }, "Mission completed successfully!"))
-})
+}
+)
 
 const deleteMission = asyncHandler(async (req, res) => {
     const { missionId } = req.params
@@ -278,7 +284,8 @@ const deleteMission = asyncHandler(async (req, res) => {
 
     return res.status(200).json(new apiResponse(200, {}, "Mission deleted successfully."));
 
-})
+}
+)
 
 
 export { addMission, getAllMission, getMission, updateMission, completeMission, deleteMission }
